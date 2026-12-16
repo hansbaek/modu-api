@@ -1,0 +1,16 @@
+{
+  "name": "modu-local",
+  "version": "1.3.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node modu.mjs serve",
+    "test": "node --test test.mjs api-matrix.test.mjs multimodal.test.mjs concurrency.test.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}
