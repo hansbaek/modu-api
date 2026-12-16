@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomUUID, randomBytes } from 'node:crypto';
+import { request as httpRequest } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { mkdtempSync, readFileSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,9 +10,9 @@ import { pathToFileURL } from 'node:url';
 import { createServer } from './modu.mjs';
 
 // Use a fresh in-memory server, a random port, and disposable keys for each case.
-async function fixture(t, timeout=8000, {secret=randomUUID(),file}={}) {
+async function fixture(t, timeout=8000, {secret=randomUUID(),file,clusterToken}={}) {
   const api=randomUUID();
-  const server=createServer(api,secret,timeout,file);
+  const server=createServer(api,secret,timeout,file,clusterToken);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base='http://127.0.0.1:'+server.address().port;
   t.after(()=>{server.close();server.closeAllConnections();});
@@ -54,8 +55,81 @@ async function fixture(t, timeout=8000, {secret=randomUUID(),file}={}) {
   const probe=ask('adot',undefined,'ready');
   await complete(await idle,undefined);
   assert.equal((await probe).status,200);
-  return {health,until,ask,poll,result,complete,rpc};
+  return {health,until,ask,poll,result,complete,rpc,send,base,api};
 }
+
+const clusterPath='/cluster/v1/chat/completions';
+const clusterBody=(model,id)=>JSON.stringify({model,request_id:id,messages:[{role:'user',content:'cluster'}]});
+
+test('cluster health discloses only connection state and fails closed while offline',async t=>{
+  const token=randomBytes(32).toString('hex');
+  assert.throws(()=>createServer(token,randomUUID(),500,undefined,token));
+  const server=createServer(randomUUID(),randomUUID(),500,undefined,token);
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>{server.close();server.closeAllConnections();});
+  const base='http://127.0.0.1:'+server.address().port;
+  const r=await fetch(base+'/cluster/health');
+  assert.equal(r.status,503);
+  assert.deepEqual(await r.json(),{connected:false});
+  const offline=await fetch(base+clusterPath,{method:'POST',headers:{'Content-Type':'application/json','X-Modu-Token':token},body:clusterBody('adot','a')});
+  assert.equal(offline.status,503);
+  assert.equal((await offline.json()).error.code,'disconnected');
+});
+
+test('cluster requires one dedicated header and cannot authorize local routes',async t=>{
+  const token=randomBytes(32).toString('hex');
+  const f=await fixture(t,8000,{clusterToken:token});
+  const body=clusterBody('adot','a');
+  assert.deepEqual(await f.send('/cluster/health'),{status:200,body:{connected:true}});
+  for(const headers of [{},{Authorization:'Bearer '+f.api},{Authorization:'Bearer '+token},
+    {'X-Modu-Token':f.api},{'X-Modu-Token':randomBytes(32).toString('hex')},{'X-Modu-Token':token+','+token}]) {
+    const response=await f.send(clusterPath,body,headers);
+    assert.equal(response.status,401);
+    assert.equal(response.body.error.type,'authentication_error');
+  }
+  const duplicate=await new Promise((resolve,reject)=>{
+    httpRequest(f.base+clusterPath,{method:'POST',headers:{'Content-Type':'application/json','X-Modu-Token':[token,token]}},
+      r=>{r.resume();resolve(r.statusCode);}).on('error',reject).end(body);
+  });
+  assert.equal(duplicate,401);
+  for(const url of ['/health','/v1/models','/v1/chat/completions','/ask']) {
+    assert.equal((await f.send(url,url.endsWith('health')||url.endsWith('models')?undefined:body,
+      {'X-Modu-Token':token,Authorization:'Bearer '+token})).status,401);
+  }
+  assert.equal((await f.send(clusterPath,body,{'X-Modu-Token':token,Origin:'https://example.org'})).status,403);
+  assert.equal((await f.send(clusterPath,undefined,{'X-Modu-Token':token})).status,405);
+  assert.deepEqual((await f.health()).busy,[]);
+});
+
+test('cluster and local request IDs stay independent across restart and token rotation',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'modu-cluster-'));
+  const file=pathToFileURL(join(dir,'sessions.json'));
+  const secret=randomUUID(), localThread=randomUUID(), clusterThread=randomUUID();
+  t.after(()=>{unlinkSync(file);rmdirSync(dir);});
+  for(const resumed of [false,true]) {
+    const token=randomBytes(32).toString('hex');
+    const f=await fixture(t,8000,{secret,file,clusterToken:token});
+    const submit=()=>f.send(clusterPath,clusterBody('adot','id'),{'X-Modu-Token':token});
+    const local=f.ask('adot','id','local');
+    const a=await f.poll();
+    const other=submit();
+    const b=await f.poll();
+    assert.equal(a.thread,resumed?localThread:undefined);
+    assert.equal(b.thread,resumed?clusterThread:undefined);
+    assert.notEqual(a.scope,b.scope);
+    assert.equal(JSON.stringify(b).includes(token),false);
+    assert.equal((await submit()).status,409);
+    assert.deepEqual(await f.send('/cluster/health'),{status:200,body:{connected:true}});
+    await f.complete(b,clusterThread);
+    await f.complete(a,localThread);
+    for(const [response,answer] of [[await local,'local'],[await other,'cluster']]) {
+      assert.equal(response.status,200);
+      assert.equal(response.body.session_reused,resumed);
+      assert.equal(response.body.choices[0].message.content,answer);
+    }
+    assert.equal(readFileSync(file,'utf8').includes(token),false);
+  }
+});
 
 test('late progress and unknown job IDs cannot acknowledge a session binding',async t=>{
   const f=await fixture(t,600);

@@ -1,5 +1,6 @@
 # Local credentials, browser bridge and conversation addresses
 .api-key*
+.cluster-token*
 .sessions*.json*
 .sessions-*.tmp
 connection.json*

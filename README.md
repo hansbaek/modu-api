@@ -6,7 +6,7 @@
 - `request_id`가 같으면 같은 대화를 이어 간다. 서비스가 같아도 ID가 다르면 별도 탭에서 동시에 처리한다.
 - 이 프로젝트는 브라우저 화면을 조작하는 비공식 도구다. 계정의 이용 조건과 한도가 그대로 적용되며 전송한 질문과 이미지는 서비스에 기록될 수 있다.
 
-[설치와 첫 실행](#설치와-첫-실행) · [PowerShell](#powershell에서-http로-호출) · [Python SDK](#openai-형식으로-호출) · [이미지](#이미지-보내기) · [동작 원리](#동작-원리) · [오류 해결](#연결과-오류) · [실측 결과](docs/test-report.md)
+[설치와 첫 실행](#설치와-첫-실행) · [PowerShell](#powershell에서-http로-호출) · [Python SDK](#openai-형식으로-호출) · [이미지](#이미지-보내기) · [클러스터 인증](#클러스터-인증) · [동작 원리](#동작-원리) · [오류 해결](#연결과-오류) · [실측 결과](docs/test-report.md)
 
 | model | 서비스 | 사이트 |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ GitHub CLI가 없으면 이 저장소에서 **Code → Download ZIP**을 선택�
 node .\modu.mjs serve
 ```
 
-서버가 `.api-key`와 `extension/connection.json`을 처음 한 번 생성한다. 콘솔에 확장 폴더의 절대 경로와 `http://127.0.0.1:18765/v1`이 출력되면 이 창을 열어 둔다. 두 파일의 키는 역할이 다르다. 앱에서는 `.api-key`만 사용한다.
+서버는 처음 실행할 때 `.api-key`, `extension/connection.json`, `.cluster-token`을 생성한다. 콘솔에 확장 폴더의 절대 경로와 `http://127.0.0.1:18765/v1`이 출력되면 이 창을 열어 둔다. 일반 로컬 앱에서는 `.api-key`만 사용한다.
 
 ### 3. Chrome에 확장 설치
 
@@ -251,7 +251,43 @@ PNG, JPEG, WebP를 지원한다. 로컬 API의 크기 제한은 한 장당 5 MiB
 | `POST /ask` | `model`과 `prompt`를 보내면 `answer`에 본문 반환 |
 | `POST /v1/chat/completions` | `model`과 `messages`를 보내면 `choices[0].message.content`에 본문 반환 |
 
-모든 경로에 `Authorization: Bearer <로컬 키>`가 필요하다. POST 본문은 JSON으로 보낸다. 명령줄에서는 `node .\modu.mjs ask adot "질문"`처럼 호출한다.
+위 네 경로에 `Authorization: Bearer <로컬 키>`가 필요하다. POST 본문은 JSON으로 보낸다. 명령줄에서는 `node .\modu.mjs ask adot "질문"`처럼 호출한다.
+
+## 클러스터 인증
+
+같은 PC의 APIBond 같은 중계 프로그램은 별도 경로와 토큰을 사용한다. 서버는 계속 `127.0.0.1:18765`에서만 요청을 받는다. 클러스터 경로를 추가해도 네트워크에 포트가 열리지는 않는다.
+
+| 경로 | 인증과 응답 |
+| --- | --- |
+| `GET /cluster/health` | 인증 없이 확장 연결 여부만 조회. 연결 시 200과 `{"connected":true}`, 미연결 시 503과 `{"connected":false}` |
+| `POST /cluster/v1/chat/completions` | `X-Modu-Token` 헤더 한 개가 필수. 본문과 응답 형식은 로컬 Chat Completions와 동일 |
+
+1. `node .\modu.mjs serve`를 실행한다. 이전 설치본에는 서버 시작 시 `.cluster-token`이 생긴다. 토큰은 32바이트 난수를 64자리 16진수로 저장한 값이다.
+2. 중계 프로그램의 상태 확인 주소를 `http://127.0.0.1:18765/cluster/health`로 지정한다. 이 경로는 사이트별 로그인 상태를 검사하지 않는다.
+3. 채팅 요청을 `http://127.0.0.1:18765/cluster/v1/chat/completions`로 전달한다. 호출자가 보낸 `X-Modu-Token`을 한 번만 전달하고 로그에는 값을 남기지 않는다. 모든 요청에 이 헤더를 자동으로 추가하면 중계 프로그램에 접근하는 누구나 연결된 Chrome 계정으로 질문을 보낼 수 있다.
+4. 아래 예제로 로컬에서 클러스터 경로를 직접 호출한다. 마지막 명령은 실제 질문 한 건을 전송한다.
+
+```powershell
+$cluster = 'http://127.0.0.1:18765/cluster'
+Invoke-RestMethod -Uri "$cluster/health"
+$token = (Get-Content -LiteralPath .\.cluster-token -Raw -Encoding UTF8).Trim()
+$body = @{
+    model = 'goover'
+    request_id = 'public-info-01'
+    messages = @(@{ role = 'user'; content = '정부24는 어떤 서비스를 제공하나요?' })
+} | ConvertTo-Json -Depth 8
+$params = @{
+    Uri = "$cluster/v1/chat/completions"
+    Method = 'Post'
+    Headers = @{ 'X-Modu-Token' = $token }
+    ContentType = 'application/json; charset=utf-8'
+    Body = [Text.Encoding]::UTF8.GetBytes($body)
+    TimeoutSec = 200
+}
+(Invoke-RestMethod @params).choices[0].message.content
+```
+
+토큰이 없거나 틀리거나 중복되면 401이 돌아온다. 로컬 Bearer 키와 클러스터 토큰은 서로 대신 쓸 수 없다. 같은 모델과 `request_id`를 사용해도 서버는 로컬과 클러스터 대화를 따로 관리한다. 클러스터 안에서는 같은 ID가 같은 대화를 가리키므로 중계 프로그램이 사용자별로 고유한 대화 ID를 지정해야 한다.
 
 ## 동작 범위
 
@@ -277,7 +313,7 @@ PNG, JPEG, WebP를 지원한다. 로컬 API의 크기 제한은 한 장당 5 MiB
 
 ## 키와 권한
 
-서버는 `127.0.0.1:18765`에서만 요청을 받는다. API 키는 `.api-key`, 서버와 확장 프로그램 간 서명 키는 `extension/connection.json`에 저장한다. `.sessions.json`에는 서비스와 요청 ID를 합쳐 만든 HMAC 값과 사이트 대화 ID가 남는다. 이 세 파일이나 실행 후의 폴더 전체를 공유하지 않는다. 배포용 ZIP에는 키가 없다.
+로컬 API 키는 `.api-key`, 클러스터 토큰은 `.cluster-token`, 서버와 확장 프로그램 간 서명 키는 `extension/connection.json`에 저장한다. `.sessions.json`에는 대화를 구분하는 HMAC 값과 사이트 대화 ID가 남는다. 이 네 파일이나 실행 후의 폴더 전체를 공유하지 않는다. 배포용 ZIP에는 키가 없다.
 
 확장 프로그램은 세 사이트와 로컬 서버에 접근한다. 사이트의 쿠키나 로그인 토큰을 읽거나 내보내지 않는다. 로컬 서버는 질문과 답변을 파일로 기록하지 않는다. 사용을 마친 뒤에는 서버를 종료한다. 자동 재연결까지 끄려면 Chrome 확장 관리 화면에서 확장을 비활성화한다.
 
@@ -319,7 +355,7 @@ if ($LASTEXITCODE -ne 0) { throw "Update failed" }
 node .\modu.mjs serve
 ```
 
-ZIP으로 설치했다면 같은 위치에 새 소스 파일을 덮어쓴다. `.api-key`, `extension/connection.json`, `.sessions.json`은 그대로 둔다. 폴더를 옮기면 Chrome에 새 위치를 등록해야 한다.
+ZIP으로 설치했다면 같은 위치에 새 소스 파일을 덮어쓴다. `.api-key`, `.cluster-token`, `extension/connection.json`, `.sessions.json`은 그대로 둔다. 폴더를 옮기면 Chrome에 새 위치를 등록해야 한다.
 
 `chrome://extensions`에서 **모두의 AI 로컬 연결** 카드의 새로고침 버튼을 누른다. 다른 터미널에서 `node .\modu.mjs status`로 연결을 확인한다. 서버만 재시작했다면 확장 아이콘을 누르거나 다음 자동 연결까지 약 30초 기다린다.
 
@@ -329,7 +365,7 @@ ZIP으로 설치했다면 같은 위치에 새 소스 파일을 덮어쓴다. `.
 
 ## 자동 시험 다시 실행하기
 
-모의 확장과 로컬 서버로 32개 시험을 통과했다. 모델·역할·본문 형식 24개 조합과 잘못된 입력 48개, 이미지와 요청 크기 상한, 세션 36개의 응답 순서, 시간 초과와 재시작을 확인했다. 같은 대화에 20건을 동시에 보내면 한 건만 처리하고 19건에 HTTP 409를 반환했다. 아래 명령은 실제 대화에 질문을 보내지 않는다. Python 설정 두 줄을 빼면 SDK 시험 한 건을 건너뛴다.
+모의 확장과 로컬 서버로 35개 시험을 통과했다. 기존 32개 시험에 클러스터 상태 조회, 헤더 인증, 대화 분리 시험을 추가했다. 모델·역할·본문 형식 24개 조합과 잘못된 입력 48개, 이미지와 요청 크기 상한, 세션 36개의 응답 순서, 시간 초과와 재시작도 확인했다. 같은 대화에 20건을 동시에 보내면 한 건만 처리하고 19건에 HTTP 409를 반환했다. 아래 명령은 실제 대화에 질문을 보내지 않는다. Python 설정 두 줄을 빼면 SDK 시험 한 건을 건너뛴다.
 
 ```powershell
 npm.cmd ci --ignore-scripts

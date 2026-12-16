@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 const models = ['adot', 'kakao', 'goover'];
 const base = 'http://127.0.0.1:18765';
 const apiFile = new URL('./.api-key', import.meta.url);
+const clusterFile = new URL('./.cluster-token', import.meta.url);
 const bridgeFile = new URL('./extension/connection.json', import.meta.url);
 const random = () => randomBytes(32).toString('hex');
 const mac = (key, data) => createHmac('sha256', key).update(data).digest('hex');
@@ -17,10 +18,10 @@ function same(a, b) {
 }
 function secret(file, create) {
   try {
-    if (create) writeFileSync(file, file === apiFile ? random() : JSON.stringify({key:random()}), {flag:'wx',mode:0o600});
+    if (create) writeFileSync(file, file === bridgeFile ? JSON.stringify({key:random()}) : random(), {flag:'wx',mode:0o600});
   } catch (err) { if (err.code !== 'EEXIST') throw err; }
   const raw = readFileSync(file, 'utf8').trim();
-  const key = file === apiFile ? raw : JSON.parse(raw).key;
+  const key = file === bridgeFile ? JSON.parse(raw).key : raw;
   if (!/^[a-f0-9]{64}$/.test(key)) throw Error('로컬 키 파일을 확인하세요.');
   return key;
 }
@@ -151,7 +152,9 @@ function sessionStore(file) {
 function validThread(id) {
   return typeof id==='string' && /^[a-zA-Z0-9_-]{8,128}$/.test(id);
 }
-export function createServer(apiKey, bridgeKey, timeout=180000, file) {
+export function createServer(apiKey, bridgeKey, timeout=180000, file, clusterToken) {
+  if (clusterToken!==undefined && (!/^[a-f0-9]{64}$/.test(clusterToken) || clusterToken===apiKey || clusterToken===bridgeKey))
+    throw Error('클러스터 전용 토큰 파일을 확인하세요.');
   const sessions=sessionStore(file);
   let sessionReady=0, parallelReady=0;
   const parallel=()=>Date.now()-parallelReady<22000;
@@ -239,13 +242,23 @@ export function createServer(apiKey, bridgeKey, timeout=180000, file) {
       return reply({ok:true});
     }
     if (req.headers.origin) fail(403,'origin','웹페이지에서 직접 호출할 수 없습니다.');
-    if (!same(req.headers.authorization,'Bearer '+apiKey)) fail(401,'auth','로컬 API 키를 확인하세요.');
+    if (path==='/cluster/health' && req.method==='GET') {
+      const ready=connected();
+      return send(res,ready?200:503,{connected:ready});
+    }
+    const cluster=path==='/cluster/v1/chat/completions';
+    if (cluster) {
+      const tokens=req.headersDistinct['x-modu-token'];
+      if (!clusterToken || tokens?.length!==1 || !same(tokens[0],clusterToken))
+        fail(401,'auth','X-Modu-Token 헤더를 확인하세요.');
+    } else if (!same(req.headers.authorization,'Bearer '+apiKey)) fail(401,'auth','로컬 API 키를 확인하세요.');
     if (path==='/health' && req.method==='GET') return send(res,200,{connected:connected(),sessions:Date.now()-sessionReady<22000,parallel:parallel(),busy:[...jobs.values()].map(j=>j.model)});
     if (path==='/v1/models' && req.method==='GET') return send(res,200,{object:'list',data:models.map(id=>({id,object:'model',owned_by:'modu-local',created:0}))});
-    const chat = path==='/v1/chat/completions';
+    const chat = cluster || path==='/v1/chat/completions';
     if (!chat && path!=='/ask') fail(404,'path','지원하지 않는 경로입니다.');
     const {model,prompt,request_id,followup,sources,earlierImages} = parse((await read(req)).value,chat,req.headers['x-request-id']);
-    const key=request_id && mac(bridgeKey,JSON.stringify([model,request_id]));
+    // Keep existing local bindings stable, including those created before cluster support.
+    const key=request_id && mac(bridgeKey,JSON.stringify(cluster?['cluster',model,request_id]:[model,request_id]));
     const thread=key && sessions.get(key);
     const question=thread && chat ? followup : prompt;
     if (question.length>32000) fail(413,'prompt','질문은 최대 32,000자입니다.');
@@ -281,9 +294,10 @@ async function main() {
   const key=secret(apiFile,init);
   if (init) {
     const bridge=secret(bridgeFile,true);
+    const clusterToken=secret(clusterFile,true);
     console.log('Chrome 확장 폴더  '+fileURLToPath(new URL('./extension',import.meta.url)));
     if (cmd==='init') return;
-    const server=createServer(key,bridge,180000,new URL('./.sessions.json',import.meta.url));
+    const server=createServer(key,bridge,180000,new URL('./.sessions.json',import.meta.url),clusterToken);
     server.on('error',e=>{console.error('서버 시작 실패 ('+e.code+'). 기존 서버가 있는지 status로 확인하세요.'); process.exitCode=1;});
     server.listen(18765,'127.0.0.1',()=>console.log(base+'/v1  |  Ctrl+C 로 종료'));
     return;
