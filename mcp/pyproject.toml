@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling==1.29.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "modu-kakaosearch"
+version = "1.0.0"
+description = "Stdio MCP server for Kakao web search via the Modu Chrome extension"
+requires-python = ">=3.11"
+dependencies = ["mcp==2.2.0", "pydantic==2.13.5", "httpx2==2.13.1"]
+
+[project.scripts]
+kakaosearch = "kakaosearch.server:main"
+
+[dependency-groups]
+dev = ["pytest==9.1.1", "jsonschema==4.26.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kakaosearch"]

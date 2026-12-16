@@ -1,0 +1,8 @@
+[mcp_servers.kakaosearch]
+command = "C:/path/to/moduai/mcp/.venv/Scripts/python.exe"
+args = ["-m", "kakaosearch"]
+startup_timeout_sec = 30
+tool_timeout_sec = 210
+
+[mcp_servers.kakaosearch.env]
+MODU_TOKEN_FILE = "C:/path/to/moduai/.cluster-token"

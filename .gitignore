@@ -1,0 +1,30 @@
+# Local credentials, browser bridge and conversation addresses
+.api-key*
+.cluster-token*
+.sessions*.json*
+.sessions-*.tmp
+connection.json*
+.env
+.env.*
+*.pem
+*.key
+
+# Local development artifacts and example attachments
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+*.log
+*.tmp
+*.bak
+*.zip
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.local.py
+.DS_Store
+Thumbs.db
+.pytest_cache/
+artifacts/
+dist/

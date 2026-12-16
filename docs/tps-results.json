@@ -1,0 +1,189 @@
+{
+  "prompt": "타입스크립트에 대해 자세히 설명하고 n번째 피보나치 수열의 값을 출력하는 함수를 작성하라",
+  "tokenizer": "o200k_base",
+  "tokenizer_version": "0.14.0",
+  "prompt_tokens": 28,
+  "overlap_ms": {
+    "tps": {
+      "adot": 4996,
+      "kakao": 3968,
+      "goover": 1086,
+      "all": 706
+    },
+    "fresh": {
+      "adot": 5090,
+      "kakao": null,
+      "all": null
+    },
+    "confirm": {
+      "kakao": 2973,
+      "all": 2973
+    }
+  },
+  "rows": [
+    {
+      "run": "tps",
+      "model": "goover",
+      "session": "A",
+      "http": 200,
+      "elapsed_ms": 4753,
+      "output_tokens": 25,
+      "send_to_done_ms": 1139,
+      "send_to_done_tps": 21.95,
+      "api_tps": 5.26,
+      "has_code": false
+    },
+    {
+      "run": "tps",
+      "model": "goover",
+      "session": "B",
+      "http": 200,
+      "elapsed_ms": 4816,
+      "output_tokens": 25,
+      "send_to_done_ms": 1133,
+      "send_to_done_tps": 22.07,
+      "api_tps": 5.19,
+      "has_code": false
+    },
+    {
+      "run": "tps",
+      "model": "kakao",
+      "session": "B",
+      "http": 200,
+      "elapsed_ms": 7268,
+      "output_tokens": 503,
+      "send_to_done_ms": 3968,
+      "send_to_done_tps": 126.76,
+      "api_tps": 69.21,
+      "has_code": true
+    },
+    {
+      "run": "tps",
+      "model": "kakao",
+      "session": "A",
+      "http": 200,
+      "elapsed_ms": 8438,
+      "output_tokens": 1204,
+      "send_to_done_ms": 5125,
+      "send_to_done_tps": 234.93,
+      "api_tps": 142.69,
+      "has_code": true
+    },
+    {
+      "run": "tps",
+      "model": "adot",
+      "session": "B",
+      "http": 200,
+      "elapsed_ms": 8559,
+      "output_tokens": 535,
+      "send_to_done_ms": 5086,
+      "send_to_done_tps": 105.19,
+      "api_tps": 62.51,
+      "has_code": true
+    },
+    {
+      "run": "tps",
+      "model": "adot",
+      "session": "A",
+      "http": 200,
+      "elapsed_ms": 9031,
+      "output_tokens": 331,
+      "send_to_done_ms": 5059,
+      "send_to_done_tps": 65.43,
+      "api_tps": 36.65,
+      "has_code": true
+    },
+    {
+      "run": "fresh",
+      "model": "kakao",
+      "session": "A",
+      "http": 502,
+      "elapsed_ms": 5284
+    },
+    {
+      "run": "fresh",
+      "model": "adot",
+      "session": "A",
+      "http": 200,
+      "elapsed_ms": 8545,
+      "output_tokens": 436,
+      "send_to_done_ms": 5090,
+      "send_to_done_tps": 85.66,
+      "api_tps": 51.02,
+      "has_code": true,
+      "first_observed_ms": 2443,
+      "output_interval_ms": 2602,
+      "first_sample_tokens": 12,
+      "first_prefix_match": true,
+      "visible_tps": 162.95
+    },
+    {
+      "run": "fresh",
+      "model": "adot",
+      "session": "B",
+      "http": 200,
+      "elapsed_ms": 9622,
+      "output_tokens": 418,
+      "send_to_done_ms": 6191,
+      "send_to_done_tps": 67.52,
+      "api_tps": 43.44,
+      "has_code": true,
+      "first_observed_ms": 3438,
+      "output_interval_ms": 2523,
+      "first_sample_tokens": 12,
+      "first_prefix_match": true,
+      "visible_tps": 160.92
+    },
+    {
+      "run": "fresh",
+      "model": "kakao",
+      "session": "B",
+      "http": 200,
+      "elapsed_ms": 17925,
+      "output_tokens": 882,
+      "send_to_done_ms": 11486,
+      "send_to_done_tps": 76.79,
+      "api_tps": 49.21,
+      "has_code": true,
+      "first_observed_ms": 3411,
+      "output_interval_ms": 6042,
+      "first_sample_tokens": null,
+      "first_prefix_match": false,
+      "visible_tps": null
+    },
+    {
+      "run": "confirm",
+      "model": "kakao",
+      "session": "A",
+      "http": 200,
+      "elapsed_ms": 14101,
+      "output_tokens": 1775,
+      "send_to_done_ms": 7976,
+      "send_to_done_tps": 222.54,
+      "api_tps": 125.88,
+      "has_code": true,
+      "first_observed_ms": 1362,
+      "output_interval_ms": 6122,
+      "first_sample_tokens": 70,
+      "first_prefix_match": true,
+      "visible_tps": 278.5
+    },
+    {
+      "run": "confirm",
+      "model": "kakao",
+      "session": "B",
+      "http": 200,
+      "elapsed_ms": 16250,
+      "output_tokens": 845,
+      "send_to_done_ms": 5150,
+      "send_to_done_tps": 164.08,
+      "api_tps": 52.0,
+      "has_code": true,
+      "first_observed_ms": 1963,
+      "output_interval_ms": 2792,
+      "first_sample_tokens": 59,
+      "first_prefix_match": true,
+      "visible_tps": 281.52
+    }
+  ]
+}

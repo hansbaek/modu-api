@@ -1,0 +1,191 @@
+{
+  "$defs": {
+    "KakaoFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "INVALID_ARGUMENT",
+            "TOKEN_UNAVAILABLE",
+            "AUTH_FAILED",
+            "UPSTREAM_BUSY",
+            "UPSTREAM_UNAVAILABLE",
+            "TIMEOUT",
+            "OUTPUT_TOO_LARGE",
+            "INCOMPLETE_RESPONSE",
+            "SEARCH_NOT_PERFORMED",
+            "INVALID_RESPONSE",
+            "INTERNAL_ERROR"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "KakaoFailure",
+      "type": "object"
+    },
+    "SearchResult": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 8192,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "snippet": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Snippet",
+          "type": "string"
+        },
+        "published_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Published At"
+        },
+        "rank": {
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Rank",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "title",
+        "url",
+        "snippet",
+        "published_at",
+        "rank"
+      ],
+      "title": "SearchResult",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "error"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "query": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Query"
+    },
+    "provider": {
+      "const": "modu-kakao",
+      "title": "Provider",
+      "type": "string"
+    },
+    "model": {
+      "const": "kakao",
+      "title": "Model",
+      "type": "string"
+    },
+    "reasoning_effort": {
+      "title": "Reasoning Effort",
+      "type": "null"
+    },
+    "searched_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Searched At"
+    },
+    "search_queries": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 0,
+      "title": "Search Queries",
+      "type": "array"
+    },
+    "results": {
+      "items": {
+        "$ref": "#/$defs/SearchResult"
+      },
+      "maxItems": 10,
+      "title": "Results",
+      "type": "array"
+    },
+    "count": {
+      "maximum": 10,
+      "minimum": 0,
+      "title": "Count",
+      "type": "integer"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/KakaoFailure"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "search_verified": {
+      "const": false,
+      "title": "Search Verified",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "status",
+    "query",
+    "provider",
+    "model",
+    "reasoning_effort",
+    "searched_at",
+    "search_queries",
+    "results",
+    "count",
+    "error",
+    "search_verified"
+  ],
+  "title": "KakaoResponse",
+  "type": "object"
+}
