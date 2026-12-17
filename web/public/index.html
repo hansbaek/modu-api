@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>모두의 AI 로컬 채팅</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+      <aside id="sidebar" class="sidebar" aria-label="대화 목록">
+        <div class="sidebar-header">
+          <div class="brand">
+            <span class="brand-dot" aria-hidden="true"></span>
+            <span class="brand-title">모두의 AI</span>
+          </div>
+          <button id="btn-new-chat" type="button" class="btn-primary btn-sm">+ 새 대화</button>
+        </div>
+
+        <div id="conversation-list" class="conversation-list" role="list"></div>
+
+        <div class="sidebar-footer">
+          <div class="request-id-box">
+            <span class="meta-label">현재 request_id</span>
+            <code id="current-request-id" class="request-id-code">-</code>
+          </div>
+          <button id="btn-toggle-theme" type="button" class="btn-ghost btn-sm">다크 모드</button>
+        </div>
+      </aside>
+
+      <main id="drop-zone" class="main-panel">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button id="btn-open-sidebar" type="button" class="btn-icon mobile-only" aria-label="대화 목록 열기">
+              ☰
+            </button>
+            <div class="mode-switch" role="group" aria-label="채팅 모드">
+              <button id="btn-mode-single" type="button" class="mode-btn is-active">단일 채팅</button>
+              <button id="btn-mode-compare" type="button" class="mode-btn">3모델 비교</button>
+            </div>
+          </div>
+
+          <div id="model-controls" class="model-controls"></div>
+
+          <div class="topbar-right">
+            <div id="health-badge" class="health-badge is-offline" title="modu-api 및 Chrome 확장 연결 상태">
+              <span class="status-dot"></span>
+              <span id="health-text">상태 확인 중...</span>
+            </div>
+          </div>
+        </header>
+
+        <section id="chat-feed" class="chat-feed" aria-live="polite"></section>
+
+        <footer class="composer-wrap">
+          <div id="composer-alert" class="composer-alert" hidden></div>
+          <div id="attachment-strip" class="attachment-strip" hidden></div>
+
+          <form id="chat-form" class="composer-box">
+            <input
+              id="image-input"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              multiple
+              hidden
+            />
+            <button
+              id="btn-attach"
+              type="button"
+              class="btn-icon"
+              title="이미지 첨부 (PNG, JPEG, WebP)"
+              aria-label="이미지 첨부"
+            >
+              📎
+            </button>
+            <textarea
+              id="prompt-input"
+              rows="1"
+              placeholder="질문을 입력하세요... (Enter 전송, Shift+Enter 줄바꿈, 이미지 드래그/붙여넣기)"
+            ></textarea>
+            <button id="btn-send" type="submit" class="btn-primary">전송</button>
+          </form>
+
+          <div class="composer-hint">
+            <span id="model-hint">에이닷올 · 범용 대화 · 이미지 최대 4장</span>
+            <span>브라우저 로그인 세션을 통해 로컬에서 실행됩니다.</span>
+          </div>
+        </footer>
+
+        <div id="drop-overlay" class="drop-overlay" hidden>
+          <div class="drop-overlay-card">여기에 PNG, JPEG, WebP 이미지를 놓아 첨부하세요</div>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
