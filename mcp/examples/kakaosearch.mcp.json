@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "kakaosearch": {
+      "command": "C:/path/to/moduai/mcp/.venv/Scripts/python.exe",
+      "args": [
+        "-m",
+        "kakaosearch"
+      ],
+      "env": {
+        "MODU_TOKEN_FILE": "C:/path/to/moduai/.cluster-token"
+      }
+    }
+  }
+}

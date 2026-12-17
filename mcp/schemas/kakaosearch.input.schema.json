@@ -1,0 +1,36 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "query": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Query",
+      "type": "string"
+    },
+    "max_results": {
+      "default": 5,
+      "maximum": 10,
+      "minimum": 1,
+      "title": "Max Results",
+      "type": "integer"
+    },
+    "published_on": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Limit to the reported publication date (YYYY-MM-DD or 'today' in Korea).",
+      "title": "Published On"
+    }
+  },
+  "required": [
+    "query"
+  ],
+  "title": "KakaoRequest",
+  "type": "object"
+}

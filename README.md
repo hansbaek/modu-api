@@ -1,7 +1,8 @@
-# 모두의 AI 로컬 API
+# 모두의 AI 로컬 API와 톡톡박사 웹검색 MCP
 
 로그인한 Chrome에서 에이닷올, 톡톡박사, 이음큐브 공공에 질문을 보내고 답변을 JSON으로 받는다. 같은 PC에서 명령줄, Python, OpenAI Chat Completions 형식을 지원하는 앱으로 호출한다.
 
+- [톡톡박사 웹검색 MCP](#톡톡박사-웹검색-mcp)는 검색 결과를 제목, URL, 요약, 게시일, 순위로 나눠 반환한다.
 - 서버 주소는 `http://127.0.0.1:18765/v1`이다. Chrome을 켜 두고 사용할 서비스에 로그인해야 한다.
 - `request_id`가 같으면 같은 대화를 이어 간다. 서비스가 같아도 ID가 다르면 별도 탭에서 동시에 처리한다.
 - 이 프로젝트는 브라우저 화면을 조작하는 비공식 도구다. 계정의 이용 조건과 한도가 그대로 적용되며 전송한 질문과 이미지는 서비스에 기록될 수 있다.
@@ -18,16 +19,16 @@
 
 ## 설치와 첫 실행
 
-아래 명령은 Windows PowerShell 기준이다. 같은 PC에 [Node.js](https://nodejs.org/) 22 이상과 Chrome 120 이상이 필요하다. 서버는 Node.js 내장 모듈만 사용한다. Python과 npm 패키지는 예제나 자동 시험을 실행할 때 설치한다.
+아래 명령은 Windows PowerShell 기준이다. 같은 PC에 [Node.js](https://nodejs.org/) 22 이상과 Chrome 120 이상이 필요하다. 서버는 Node.js 내장 모듈만 사용한다. 웹검색 MCP에는 Python 3.11 이상과 uv가 필요하다. 채팅 API만 쓴다면 Node.js와 Chrome으로 충분하다.
 
 ### 1. 저장소 내려받기
 
 저장소를 읽을 권한이 있는 GitHub 계정으로 로그인한다. GitHub CLI를 사용한다면 `gh auth status`로 계정을 확인하고, 로그인 전에는 `gh auth login`을 실행한다.
 
 ```powershell
-gh repo clone hikaMaeng/modu-api
+gh repo clone hikaMaeng/modu-api moduai
 if ($LASTEXITCODE -ne 0) { throw "Clone failed" }
-Set-Location -LiteralPath .\modu-api -ErrorAction Stop
+Set-Location -LiteralPath .\moduai -ErrorAction Stop
 node --version
 ```
 
@@ -70,6 +71,29 @@ node .\modu.mjs ask kakao "정부24가 무엇인지 한 문장으로 설명해 �
 ```
 
 백그라운드 탭이 열렸다가 닫히고 터미널에 답변이 나오면 설치가 끝난다. 평소에는 Chrome과 `node .\modu.mjs serve`만 실행한다. 종료할 때는 서버 창에서 Ctrl+C를 누른다.
+
+## 톡톡박사 웹검색 MCP
+
+Chrome에서 톡톡박사에 로그인하고 위 단계에서 `node .\modu.mjs status`의 `connected`가 `true`인지 확인한다. 저장소 루트에서 다음 명령으로 MCP 서버를 설치한다.
+
+```powershell
+uv sync --directory .\mcp --locked
+```
+
+[LM Studio용 JSON](mcp/examples/kakaosearch.mcp.json)이나 [Codex용 TOML](mcp/examples/kakaosearch.config.toml)에서 `C:/path/to/moduai`를 저장소의 절대 경로로 바꾼다. 기존 클라이언트 설정에 `kakaosearch` 항목만 추가한다. `MODU_TOKEN_FILE`에는 서버가 만든 `.cluster-token`의 경로를 적는다. 토큰 값은 파일에 그대로 둔다.
+
+| 연결 방법 | 클라이언트의 `env` 설정 | 요청 주소 |
+| --- | --- | --- |
+| APIBond의 `kakao` 모델 경유 | 예제 그대로 사용 | `http://127.0.0.1:18180/v1/chat/completions` |
+| 이 저장소의 서버로 직접 연결 | `MODU_DIRECT`를 문자열 `"1"`로 추가 | `http://127.0.0.1:18765/cluster/v1/chat/completions` |
+
+클라이언트가 표준 입출력(stdio)으로 서버를 시작하면 도구 목록에 `kakaosearch`가 나타난다. 다음 요청은 한국 시간으로 오늘 게시됐다고 톡톡박사가 답한 자료를 세 건까지 반환한다.
+
+```json
+{"query":"오늘 발표된 AI 뉴스","max_results":3,"published_on":"today"}
+```
+
+검색어는 로그인한 톡톡박사 계정으로 전송된다. 대화 기록에 남기기 곤란한 내용은 입력하지 않는다. 확장이 읽는 답변 본문에는 검색 실행 기록과 원문 카드가 없어 `search_verified`는 항상 `false`다. 인용할 때는 원문과 게시일을 확인한다. [입출력 형식과 오류 코드](docs/kakaosearch.md)
 
 ## PowerShell에서 HTTP로 호출
 
@@ -372,6 +396,12 @@ npm.cmd ci --ignore-scripts
 python -m pip install openai==3.71.0
 $env:MODU_TEST_PYTHON = (Get-Command python.exe).Source
 npm.cmd test
+```
+
+MCP 시험은 HTTP 응답을 모의하고 실제 stdio 프로세스에서 도구 목록과 오류 응답을 확인한다.
+
+```powershell
+uv run --directory .\mcp --locked pytest -q
 ```
 
 ## 실제 서비스에서 TPS 재기

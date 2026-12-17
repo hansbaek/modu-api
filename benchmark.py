@@ -77,13 +77,12 @@ async def measure(client, requests, count):
 
 
 async def live(requests):
-    import httpx
     import openai
     import tiktoken
     enc = tiktoken.get_encoding("o200k_base")
     key = Path(__file__).with_name(".api-key").read_text(encoding="utf-8").strip()
     async with openai.AsyncOpenAI(api_key=key, base_url="http://127.0.0.1:18765/v1",
-                                  http_client=httpx.AsyncClient(trust_env=False),
+                                  http_client=openai.DefaultAsyncHttpxClient(trust_env=False),
                                   max_retries=0, timeout=200) as client:
         data = await measure(client, requests, lambda s: len(enc.encode_ordinary(s)))
     return dict(tokenizer="o200k_base", openai=openai.__version__, **data)

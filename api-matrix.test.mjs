@@ -166,16 +166,16 @@ test('OpenAI chat: ambiguous browser failures do not encourage automatic retries
   assert.equal(jobs.length,1);
 });
 
-// Optional: set MODU_TEST_PYTHON to a Python executable with openai + httpx installed.
+// Optional: set MODU_TEST_PYTHON to a Python executable with the OpenAI SDK installed.
 test('Python OpenAI SDK: typed completions, implicit retries, 10 async chats',
   {skip:!process.env.MODU_TEST_PYTHON},async t=>{
     const {base,api,jobs}=await setup(t);
     const code=String.raw`
 import asyncio, os, benchmark
-import openai, httpx
+import openai
 opts=dict(api_key=os.environ["MODU_MOCK_KEY"],base_url=os.environ["MODU_MOCK_URL"]+"/v1",timeout=8)
 def user(s): return {"role":"user","content":s}
-with openai.OpenAI(**opts,http_client=httpx.Client(trust_env=False)) as c:
+with openai.OpenAI(**opts,http_client=openai.DefaultHttpxClient(trust_env=False)) as c:
     assert sorted(m.id for m in c.models.list())==["adot","goover","kakao"]
     parts=[{"type":"text","text":"한글 🌸"}]
     r=c.chat.completions.create(model="adot",messages=[user(parts)],extra_body={"request_id":"한글"})
@@ -189,7 +189,7 @@ with openai.OpenAI(**opts,http_client=httpx.Client(trust_env=False)) as c:
         assert e.status_code==502
     else: raise AssertionError("expected 502")
 async def run():
-    async with openai.AsyncOpenAI(**opts,http_client=httpx.AsyncClient(trust_env=False)) as c:
+    async with openai.AsyncOpenAI(**opts,http_client=openai.DefaultAsyncHttpxClient(trust_env=False)) as c:
         results=await asyncio.gather(*(c.chat.completions.create(model="kakao",messages=[user(str(i))],
             extra_body={"request_id":"async-"+str(i)}) for i in range(10)))
         assert [r.choices[0].message.content for r in results]==list(map(str,range(10)))

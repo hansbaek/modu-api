@@ -25,3 +25,6 @@ __pycache__/
 *.local.py
 .DS_Store
 Thumbs.db
+.pytest_cache/
+artifacts/
+dist/
