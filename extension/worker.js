@@ -3,12 +3,20 @@ import { interact } from './page.js';
 const home = {
   adot:'https://all.adot.ai/modu/home',
   kakao:'https://ai4all.kakao.com/',
-  goover:'https://modu.goover.ai/'
+  goover:'https://modu.goover.ai/',
+  'goover-general':'https://ai.daum.net/moai?w=ai'
 };
 const routes={adot:'/modu/chat/',kakao:'/chat/',goover:'/c/'};
 function readThread(info,model) {
   const address=new URL(info.url);
-  if (address.origin!==new URL(home[model]).origin || !address.pathname.startsWith(routes[model])) return;
+  if (address.origin!==new URL(home[model]).origin) return;
+  if (model==='goover-general') {
+    if (address.pathname!=='/moai') return;
+    const tid=address.searchParams.get('tid')||'';
+    if (/^[a-zA-Z0-9_-]{8,128}$/.test(tid)) return tid;
+    return;
+  }
+  if (!address.pathname.startsWith(routes[model])) return;
   const id=address.pathname.slice(routes[model].length).replace(/\/$/,'');
   if (/^[a-zA-Z0-9_-]{8,128}$/.test(id)) return id;
 }
@@ -42,7 +50,7 @@ async function run({id,model,prompt,deadline,thread,session,images=[]}) {
   if (!Object.hasOwn(home,model) || typeof prompt!=='string' || Date.now()>=deadline) return {error:'요청이 만료됐습니다.'};
   const origin=new URL(home[model]).origin;
   if (thread && !/^[a-zA-Z0-9_-]{8,128}$/.test(thread)) return {error:'올바른 대화 주소가 아닙니다.'};
-  const url=thread?origin+routes[model]+thread:home[model];
+  const url=thread ? (model==='goover-general' ? `${home[model]}&tid=${thread}` : origin+routes[model]+thread) : home[model];
   let saved=thread, previous=0, submittedAt, completedAt;
   const tab=await chrome.tabs.create({url,active:false});
   const started=Date.now();

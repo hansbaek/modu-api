@@ -68,7 +68,7 @@ async function loadImage(src) {
 
 export async function prepareImages(model,sources) {
   if (!sources.length) return [];
-  if (model==='goover') rejectImage('이음큐브 공공 화면은 이미지 첨부를 지원하지 않습니다.',422);
+  if (model==='goover' || model==='goover-general') rejectImage('이음큐브 화면은 이미지 첨부를 지원하지 않습니다.',422);
   if (sources.length>(model==='kakao'?1:4)) rejectImage('한 요청에 톡톡박사는 한 장, 에이닷올은 최대 네 장을 받습니다.');
   const images=[];
   let total=0;

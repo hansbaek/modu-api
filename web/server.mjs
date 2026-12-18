@@ -181,6 +181,56 @@ async function handleApiModels(res, apiBase, apiKeyFile) {
   sendJson(res, upstream.status, data);
 }
 
+function isGooverPublicRedirect(text) {
+  return /공공\s*서비스보다\s*이음큐브\s*일반\s*대화|이음큐브\s*일반\s*대화에서\s*더\s*잘\s*답해드릴\s*수\s*있어요/.test(
+    String(text || '')
+  );
+}
+
+async function postCompletion(apiBase, key, payload) {
+  let upstream;
+  try {
+    upstream = await fetch(`${apiBase}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json; charset=utf-8',
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+    });
+  } catch (err) {
+    const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+    return {
+      ok: false,
+      status: isTimeout ? 504 : 503,
+      data: {
+        error: {
+          code: isTimeout ? 'timeout' : 'upstream_unreachable',
+          message: isTimeout
+            ? '응답 시간이 초과되었습니다. 사이트의 대화 기록을 확인하세요.'
+            : '로컬 modu-api 서버(18765)에 연결할 수 없습니다.',
+        },
+      },
+    };
+  }
+
+  let data;
+  try {
+    data = await upstream.json();
+  } catch {
+    return {
+      ok: false,
+      status: 502,
+      data: {
+        error: { code: 'bad_gateway', message: 'modu-api 응답을 JSON으로 파싱하지 못했습니다.' },
+      },
+    };
+  }
+
+  return { ok: upstream.ok, status: upstream.status, data };
+}
+
 async function handleApiChat(req, res, apiBase, apiKeyFile) {
   const key = await readLocalApiKey(apiKeyFile);
   const body = await readJsonBody(req);
@@ -196,45 +246,35 @@ async function handleApiChat(req, res, apiBase, apiKeyFile) {
   }
 
   const startedAt = Date.now();
-  let upstream;
-  try {
-    upstream = await fetch(`${apiBase}/v1/chat/completions`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json; charset=utf-8',
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+  const primary = await postCompletion(apiBase, key, payload);
+  if (!primary.ok) {
+    sendJson(res, primary.status, primary.data);
+    return;
+  }
+
+  const primaryText = primary.data?.choices?.[0]?.message?.content;
+  if (payload.model === 'goover' && body.auto_fallback !== false && isGooverPublicRedirect(primaryText)) {
+    const fallback = await postCompletion(apiBase, key, { ...payload, model: 'goover-general' });
+    if (fallback.ok) {
+      sendJson(res, 200, {
+        ...fallback.data,
+        fallback_from: 'goover',
+        fallback_to: 'goover-general',
+        fallback_notice: primaryText,
+        elapsed_ms: Date.now() - startedAt,
+      });
+      return;
+    }
+    sendJson(res, 200, {
+      ...primary.data,
+      fallback_error: fallback.data?.error?.message || '이음큐브 일반 대화 자동 전환에 실패했습니다.',
+      elapsed_ms: Date.now() - startedAt,
     });
-  } catch (err) {
-    const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
-    sendError(
-      res,
-      isTimeout ? 504 : 503,
-      isTimeout ? 'timeout' : 'upstream_unreachable',
-      isTimeout
-        ? '응답 시간이 초과되었습니다. 사이트의 대화 기록을 확인하세요.'
-        : '로컬 modu-api 서버(18765)에 연결할 수 없습니다.'
-    );
-    return;
-  }
-
-  let data;
-  try {
-    data = await upstream.json();
-  } catch {
-    sendError(res, 502, 'bad_gateway', 'modu-api 응답을 JSON으로 파싱하지 못했습니다.');
-    return;
-  }
-
-  if (!upstream.ok) {
-    sendJson(res, upstream.status, data);
     return;
   }
 
   sendJson(res, 200, {
-    ...data,
+    ...primary.data,
     elapsed_ms: Date.now() - startedAt,
   });
 }

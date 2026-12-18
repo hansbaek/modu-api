@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
-const models = ['adot', 'kakao', 'goover'];
+const models = ['adot', 'kakao', 'goover', 'goover-general'];
 const base = 'http://127.0.0.1:18765';
 const apiFile = new URL('./.api-key', import.meta.url);
 const clusterFile = new URL('./.cluster-token', import.meta.url);
@@ -88,7 +88,7 @@ function parseContent(content,role) {
 function parse(body, chat, header) {
   const request_id=requestID(body,header);
   const model = body.model;
-  if (!models.includes(model)) fail(400,'model','model은 adot, kakao, goover 중 하나입니다.');
+  if (!models.includes(model)) fail(400,'model','model은 adot, kakao, goover, goover-general 중 하나입니다.');
   const allowed = chat ? ['model','messages','stream','n'] : ['model','prompt'];
   allowed.push('request_id');
   if (Object.keys(body).some(k=>!allowed.includes(k)) || (body.stream ?? false)!==false || (body.n ?? 1)!==1)
@@ -289,7 +289,7 @@ export function createServer(apiKey, bridgeKey, timeout=180000, file, clusterTok
 
 async function main() {
   const [cmd='serve',model,...words]=process.argv.slice(2);
-  if (!['serve','init','status','ask','key'].includes(cmd)) throw Error('node modu.mjs serve | status | key | ask <adot|kakao|goover> [--request-id ID] "질문"');
+  if (!['serve','init','status','ask','key'].includes(cmd)) throw Error('node modu.mjs serve | status | key | ask <adot|kakao|goover|goover-general> [--request-id ID] "질문"');
   const init=cmd==='serve'||cmd==='init';
   const key=secret(apiFile,init);
   if (init) {

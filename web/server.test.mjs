@@ -21,7 +21,12 @@ async function startMockApi(t, apiKey = 'test-secret-key-0123456789abcdef') {
     }
     if (req.method === 'GET' && req.url === '/v1/models') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ object: 'list', data: [{ id: 'adot' }, { id: 'kakao' }, { id: 'goover' }] }));
+      res.end(
+        JSON.stringify({
+          object: 'list',
+          data: [{ id: 'adot' }, { id: 'kakao' }, { id: 'goover' }, { id: 'goover-general' }],
+        })
+      );
       return;
     }
     if (req.method === 'POST' && req.url === '/v1/chat/completions') {
@@ -29,9 +34,59 @@ async function startMockApi(t, apiKey = 'test-secret-key-0123456789abcdef') {
       for await (const chunk of req) chunks.push(chunk);
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       received.push(body);
-      if (body.messages?.at(-1)?.content === 'trigger-502') {
+      const lastContent = body.messages?.at(-1)?.content;
+      if (lastContent === 'trigger-502') {
         res.writeHead(502, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: { code: 'upstream', message: '브라우저 처리 오류' } }));
+        return;
+      }
+      if (body.model === 'goover' && lastContent === 'trigger-fallback') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            id: 'chatcmpl-goover-redirect',
+            model: 'goover',
+            request_id: body.request_id,
+            session_reused: false,
+            choices: [
+              {
+                index: 0,
+                message: {
+                  role: 'assistant',
+                  content: '이 질문은 공공 서비스보다 이음큐브 일반 대화에서 더 잘 답해드릴 수 있어요.',
+                },
+                finish_reason: 'stop',
+              },
+            ],
+          })
+        );
+        return;
+      }
+      if (body.model === 'goover' && lastContent === 'trigger-fallback-fail') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            id: 'chatcmpl-goover-redirect-fail',
+            model: 'goover',
+            request_id: body.request_id,
+            session_reused: false,
+            choices: [
+              {
+                index: 0,
+                message: {
+                  role: 'assistant',
+                  content: '이 질문은 공공 서비스보다 이음큐브 일반 대화에서 더 잘 답해드릴 수 있어요.',
+                },
+                finish_reason: 'stop',
+              },
+            ],
+          })
+        );
+        return;
+      }
+      if (body.model === 'goover-general' && lastContent === 'trigger-fallback-fail') {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: { code: 'upgrade', message: '확장 프로그램을 새로고침하세요.' } }));
         return;
       }
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -136,7 +191,7 @@ test('/api/health, /api/models, /api/chat 프록시 및 오프라인 처리', as
   const models = await modelsRes.json();
   assert.deepEqual(
     models.data.map((m) => m.id),
-    ['adot', 'kakao', 'goover']
+    ['adot', 'kakao', 'goover', 'goover-general']
   );
 
   const chatRes = await fetch(`${web.base}/api/chat`, {
@@ -176,4 +231,67 @@ test('/api/health, /api/models, /api/chat 프록시 및 오프라인 처리', as
   const offlineHealth = await (await fetch(`${offlineWeb.base}/api/health`)).json();
   assert.equal(offlineHealth.serverOnline, false);
   assert.equal(offlineHealth.connected, false);
+});
+
+test('goover 공공 안내 수신 시 goover-general 자동 Fallback 처리', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'modu-web-fb-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const keyFile = join(dir, '.api-key');
+  await writeFile(keyFile, 'fallback-secret-key', 'utf8');
+
+  const api = await startMockApi(t, 'fallback-secret-key');
+  const web = await startWeb(t, { apiBase: api.base, apiKeyFile: keyFile });
+
+  // 1. 일반 공공 질문은 Fallback 없이 1회만 호출
+  const normalRes = await fetch(`${web.base}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'goover',
+      request_id: 'fb-normal',
+      messages: [{ role: 'user', content: '정부24 발급 안내' }],
+    }),
+  });
+  assert.equal(normalRes.status, 200);
+  const normalData = await normalRes.json();
+  assert.equal(normalData.choices[0].message.content, '응답: goover');
+  assert.equal(normalData.fallback_to, undefined);
+  assert.equal(api.received.length, 1);
+
+  // 2. 공공 안내 문구 수신 시 자동으로 goover-general 재호출
+  const fbRes = await fetch(`${web.base}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'goover',
+      request_id: 'fb-auto',
+      messages: [{ role: 'user', content: 'trigger-fallback' }],
+    }),
+  });
+  assert.equal(fbRes.status, 200);
+  const fbData = await fbRes.json();
+  assert.equal(fbData.model, 'goover-general');
+  assert.equal(fbData.fallback_from, 'goover');
+  assert.equal(fbData.fallback_to, 'goover-general');
+  assert.match(fbData.fallback_notice, /이음큐브 일반 대화/);
+  assert.equal(fbData.choices[0].message.content, '응답: goover-general');
+  assert.equal(api.received.length, 3);
+  assert.equal(api.received[1].model, 'goover');
+  assert.equal(api.received[2].model, 'goover-general');
+
+  // 3. Fallback 실패 시 원래 goover 응답과 fallback_error를 함께 반환
+  const failRes = await fetch(`${web.base}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'goover',
+      request_id: 'fb-fail',
+      messages: [{ role: 'user', content: 'trigger-fallback-fail' }],
+    }),
+  });
+  assert.equal(failRes.status, 200);
+  const failData = await failRes.json();
+  assert.equal(failData.model, 'goover');
+  assert.match(failData.choices[0].message.content, /이음큐브 일반 대화/);
+  assert.equal(failData.fallback_error, '확장 프로그램을 새로고침하세요.');
 });

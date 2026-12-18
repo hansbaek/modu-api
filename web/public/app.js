@@ -231,6 +231,12 @@ function createResponseCard(conv, turn, modelId, response) {
 
   const metaEl = document.createElement('div');
   metaEl.className = 'response-meta';
+  if (response.fallbackTo === 'goover-general') {
+    const fbTag = document.createElement('span');
+    fbTag.className = 'tag-reused';
+    fbTag.textContent = '일반 대화로 자동 전환';
+    metaEl.append(fbTag);
+  }
   if (response.sessionReused) {
     const tag = document.createElement('span');
     tag.className = 'tag-reused';
@@ -261,6 +267,13 @@ function createResponseCard(conv, turn, modelId, response) {
     body.append(errBox);
   } else {
     body.innerHTML = renderMarkdown(response.content || '');
+    if (response.fallbackError) {
+      const fbWarn = document.createElement('div');
+      fbWarn.className = 'error-box';
+      fbWarn.style.marginTop = '8px';
+      fbWarn.textContent = `일반 대화 자동 전환 실패: ${response.fallbackError}`;
+      body.append(fbWarn);
+    }
   }
   card.append(body);
 
@@ -453,6 +466,8 @@ async function dispatchModelCall(conv, turn, modelId, imagesForCall) {
       content: result?.choices?.[0]?.message?.content || '',
       elapsedMs: result?.elapsed_ms,
       sessionReused: Boolean(result?.session_reused),
+      fallbackTo: result?.fallback_to || null,
+      fallbackError: result?.fallback_error || null,
     };
   } catch (err) {
     turn.responses[modelId] = {

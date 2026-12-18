@@ -12,6 +12,7 @@
     "https://all.adot.ai/*",
     "https://ai4all.kakao.com/*",
     "https://modu.goover.ai/*",
+    "https://ai.daum.net/*",
     "http://127.0.0.1/*"
   ],
   "background": {

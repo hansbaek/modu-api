@@ -176,7 +176,7 @@ import openai
 opts=dict(api_key=os.environ["MODU_MOCK_KEY"],base_url=os.environ["MODU_MOCK_URL"]+"/v1",timeout=8)
 def user(s): return {"role":"user","content":s}
 with openai.OpenAI(**opts,http_client=openai.DefaultHttpxClient(trust_env=False)) as c:
-    assert sorted(m.id for m in c.models.list())==["adot","goover","kakao"]
+    assert sorted(m.id for m in c.models.list())==["adot","goover","goover-general","kakao"]
     parts=[{"type":"text","text":"한글 🌸"}]
     r=c.chat.completions.create(model="adot",messages=[user(parts)],extra_body={"request_id":"한글"})
     assert r.choices[0].message.content=="한글 🌸" and r.session_reused is False

@@ -18,14 +18,22 @@ export const MODELS_META = {
   goover: {
     id: 'goover',
     name: '이음큐브 공공',
-    shortName: '이음큐브',
+    shortName: '이음큐브 공공',
     maxImages: 0,
-    hint: '공공 서비스 특화 · 이미지 미지원',
+    hint: '공공 특화 · 일반 질문 시 일반 대화로 자동 전환',
     colorToken: 'var(--model-goover)',
+  },
+  'goover-general': {
+    id: 'goover-general',
+    name: '이음큐브 일반',
+    shortName: '이음큐브 일반',
+    maxImages: 0,
+    hint: '일반 대화(ai.daum.net) · 이미지 미지원',
+    colorToken: 'var(--model-goover-general)',
   },
 };
 
-export const MODEL_ORDER = ['adot', 'kakao', 'goover'];
+export const MODEL_ORDER = ['adot', 'kakao', 'goover', 'goover-general'];
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_TOTAL_IMAGE_BYTES = 10 * 1024 * 1024;
 
