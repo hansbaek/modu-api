@@ -54,7 +54,7 @@ async function run({id,model,prompt,deadline,thread,session,images=[]}) {
   let saved=thread, previous=0, submittedAt, completedAt;
   const tab=await chrome.tabs.create({url,active:false});
   const started=Date.now();
-  let phase='prepare', last='', stableSince=0, reason='채팅 화면을 열지 못했습니다.';
+  let phase='prepare', last='', stableSince=0, loginWaitSince=0, originWaitSince=0, reason='채팅 화면을 열지 못했습니다.';
   try {
     while (Date.now()<deadline-1500) {
       const info=await chrome.tabs.get(tab.id);
@@ -64,7 +64,15 @@ async function run({id,model,prompt,deadline,thread,session,images=[]}) {
         await delay(450);
         continue;
       }
-      if (new URL(info.url).origin!==origin) return {error:'로그인 상태를 확인하세요.'};
+      if (new URL(info.url).origin!==origin) {
+        if (phase!=='prepare') return {error:'로그인 상태를 확인하세요.'};
+        reason='로그인 상태를 확인하세요.';
+        originWaitSince ||= Date.now();
+        if (Date.now()-originWaitSince>=8000) break;
+        await delay(550);
+        continue;
+      }
+      originWaitSince=0;
       const current=readThread(info,model);
       if (saved && current!==saved) return {error:'기존 대화가 열리지 않았습니다. 로그인 상태와 대화 기록을 확인하세요.'};
       if (phase==='answer' && session && !saved && current) {
@@ -81,6 +89,12 @@ async function run({id,model,prompt,deadline,thread,session,images=[]}) {
       if (result.sent) { phase='answer'; previous=result.previous; submittedAt=Date.now(); }
       if (phase==='prepare') {
         reason=result.wait||'질문 입력창을 찾지 못했습니다. 로그인 상태와 팝업을 확인하세요.';
+        if (result.wait==='먼저 사이트에 로그인하세요.') {
+          loginWaitSince ||= Date.now();
+          if (Date.now()-loginWaitSince>=8000) break;
+        } else {
+          loginWaitSince=0;
+        }
         if (Date.now()-started>25000) break;
       } else {
         reason='답변 완료 표시를 찾지 못했습니다. 서비스의 대화 기록을 확인하세요.';

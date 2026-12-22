@@ -62,7 +62,7 @@ export async function interact({model,phase,url,prompt,deadline,previous=0,resum
     if (!wrap) return {wait:'입력란 옆에서 전송 영역을 찾지 못했습니다.'};
     if (box.value || wrap.querySelector('input[type="file"]')?.files?.length) return {error:'작성 중인 내용이 있어 중단했습니다.'};
     if (box.maxLength>=0 && prompt.length>box.maxLength) return {error:'질문이 사이트의 입력 제한을 넘습니다.'};
-    if (model!=='goover-general' && find(document,'button,a').some(el=>/^(로그인|로그인하기|카카오 로그인|카카오계정으로 로그인)$/.test(label(el)))) return {error:'먼저 사이트에 로그인하세요.'};
+    if (model!=='goover-general' && find(document,'button,a').some(el=>/^(로그인|로그인하기|카카오 로그인|카카오계정으로 로그인)$/.test(label(el)))) return {wait:'먼저 사이트에 로그인하세요.'};
     const composer=box.closest('.modu-chat-input,.chat-composer')||wrap;
     const previews=()=>find(composer,model==='adot'?'img.modu-chat-input__thumb-img':'img').filter(e=>e.naturalWidth>0).length;
     const removals=()=>find(composer,'button').filter(b=>/삭제|제거|첨부 취소|이미지 닫기|이미지 선택 해제/.test(label(b))).length;
